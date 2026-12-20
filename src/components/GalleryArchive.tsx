@@ -16,6 +16,7 @@ export function GalleryArchive({ photos }: { photos: GalleryItem[] }) {
   const isOpen = selectedIndex !== null;
   const closeRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const filters = useMemo(
     () =>
@@ -47,6 +48,24 @@ export function GalleryArchive({ photos }: { photos: GalleryItem[] }) {
       if (event.key === "Escape") {
         event.preventDefault();
         setSelectedIndex(null);
+      } else if (event.key === "Tab") {
+        const dialog = dialogRef.current;
+        const focusable = dialog?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusable?.length) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
         setSelectedIndex((index) => (index === null ? null : (index + 1) % visible.length));
@@ -146,10 +165,11 @@ export function GalleryArchive({ photos }: { photos: GalleryItem[] }) {
 
       {selected && selectedIndex !== null && (
         <div
+          ref={dialogRef}
           className="lightbox"
           role="dialog"
           aria-modal="true"
-          aria-label={selected.title}
+          aria-label={t("openPhotoAria", { title: selected.title })}
           tabIndex={-1}
           onClick={(event) => {
             if (event.target === event.currentTarget) setSelectedIndex(null);

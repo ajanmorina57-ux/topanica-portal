@@ -66,6 +66,7 @@ export default async function LocaleLayout({
 
   setRequestLocale(locale);
   const allMessages = await getMessages({ locale });
+  const headerTranslations = await getTranslations({ locale, namespace: "Header" });
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -74,8 +75,9 @@ export default async function LocaleLayout({
       </head>
       <body>
         <NextIntlClientProvider locale={locale} messages={pickMessages(allMessages, GLOBAL_CLIENT_MESSAGES)}>
+          <a className="skip-link" href="#main-content">{headerTranslations("skipToContent")}</a>
           <SiteHeader />
-          <main>{children}</main>
+          <main id="main-content" tabIndex={-1}>{children}</main>
           <SiteFooter />
         </NextIntlClientProvider>
       </body>

@@ -16,7 +16,7 @@ export default async function AdminLogin({ searchParams }: { searchParams: Promi
     <div className="login-wrap">
       <div className="login-card">
         <Link href="/" className="wordmark" aria-label="Topanica, ballina">
-          <Image className="wordmark-logo" src="/logo.png" alt="" width={396} height={331} />
+          <Image className="wordmark-logo" src="/logo-transparent.png" alt="" width={396} height={331} />
           <span className="brand-copy">
             <strong>Topanica</strong>
             <small>Administrimi i portalit</small>

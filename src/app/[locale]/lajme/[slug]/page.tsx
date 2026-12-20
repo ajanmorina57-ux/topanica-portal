@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import NextLink from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -9,8 +8,11 @@ import { routing } from "@/i18n/routing";
 import { getLocalizedArticleBySlug } from "@/lib/db/content";
 import { formatDate, isValidArticleCover } from "@/lib/site";
 import { ReadingProgress } from "@/components/ReadingProgress";
+import { ArticleCover } from "@/components/ArticleCover";
 import { isAdmin } from "@/lib/auth";
 import { buildArticleMetadata } from "@/lib/seo";
+import { databaseResult } from "@/lib/db";
+import { DatabaseNotice } from "@/components/DatabaseNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,9 @@ export async function generateMetadata({
   if (!hasLocale(routing.locales, locale)) return {};
 
   const t = await getTranslations({ locale, namespace: "News" });
-  const a = await getLocalizedArticleBySlug(slug, locale);
+  const articleResult = await databaseResult(getLocalizedArticleBySlug(slug, locale));
+  const a = articleResult.data;
+  if (articleResult.error) return { title: t("metaTitle"), robots: { index: false, follow: false } };
   if (!a) {
     return { title: t("notFoundTitle"), robots: { index: false, follow: false } };
   }
@@ -51,12 +55,16 @@ export default async function ArticlePage({
 
   setRequestLocale(locale);
 
-  const [t, tCat, article, isAdministrator] = await Promise.all([
+  const [t, tCat, articleResult, isAdministrator] = await Promise.all([
     getTranslations({ locale, namespace: "News" }),
     getTranslations({ locale, namespace: "Categories" }),
-    getLocalizedArticleBySlug(slug, locale),
+    databaseResult(getLocalizedArticleBySlug(slug, locale)),
     isAdmin(),
   ]);
+  if (articleResult.error) {
+    return <main className="page-shell wrap"><DatabaseNotice locale={locale} reason={articleResult.error} /></main>;
+  }
+  const article = articleResult.data;
 
   if (!article) notFound();
 
@@ -105,20 +113,7 @@ export default async function ArticlePage({
           {article.summary}
         </p>
 
-        {cover && (
-          <div className="article-cover-frame">
-            <Image
-              src={cover}
-              alt={article.title}
-              width={1200}
-              height={675}
-              sizes="(max-width: 920px) 100vw, 840px"
-              unoptimized={cover.startsWith("http") || cover.startsWith("/api/")}
-              className="article-cover-img"
-              priority
-            />
-          </div>
-        )}
+        {cover && <ArticleCover src={cover} alt={article.title} />}
 
         <div className="article-body" lang={article.translation_missing ? "sq" : undefined}>
           {article.body.split(/\n\s*\n/).map((paragraph, i) => (

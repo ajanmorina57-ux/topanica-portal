@@ -8,6 +8,8 @@ import { routing } from "@/i18n/routing";
 import { getLocalizedGalleryPhotos } from "@/lib/db/content";
 import { GalleryArchive } from "@/components/GalleryArchive";
 import { buildPageMetadata } from "@/lib/seo";
+import { databaseResult } from "@/lib/db";
+import { DatabaseNotice } from "@/components/DatabaseNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +36,12 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
 
   setRequestLocale(locale);
 
-  const [t, allMessages, photos] = await Promise.all([
+  const [t, allMessages, photoResult] = await Promise.all([
     getTranslations({ locale, namespace: "Gallery" }),
     getMessages({ locale }),
-    getLocalizedGalleryPhotos(locale),
+    databaseResult(getLocalizedGalleryPhotos(locale)),
   ]);
+  const photos = photoResult.data ?? [];
 
   return (
     <div className="page-shell wrap">
@@ -47,6 +50,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
         <h1>{t("pageHeading")}</h1>
         <p>{t("pageDescription")}</p>
       </div>
+      {photoResult.error && <DatabaseNotice locale={locale} reason={photoResult.error} />}
       <NextIntlClientProvider
         locale={locale}
         messages={pickMessages(allMessages, {

@@ -16,9 +16,13 @@ const LOCALE_OPTIONS: ReadonlyArray<{
   { locale: "de", labelKey: "deLabel", nameKey: "deName" },
 ];
 
-const STATIC_LOCALIZED_ROUTES = new Set(["/", "/lajme", "/historia", "/galeria", "/kontribuo"]);
+const STATIC_LOCALIZED_ROUTES = new Set([
+  "/", "/lajme", "/historia", "/galeria", "/kontribuo", "/harta", "/statistikat", "/zerat", "/ngjarjet", "/kerko",
+]);
 
-type StaticLocalizedRoute = "/" | "/lajme" | "/historia" | "/galeria" | "/kontribuo";
+type StaticLocalizedRoute =
+  | "/" | "/lajme" | "/historia" | "/galeria" | "/kontribuo"
+  | "/harta" | "/statistikat" | "/zerat" | "/ngjarjet" | "/kerko";
 
 export function LanguageSwitcher() {
   const locale = useLocale() as Locale;

@@ -11,9 +11,12 @@ import {
   getLocalizedHistoryEntries,
 } from "@/lib/db/content";
 import { ArticleList } from "@/components/ArticleList";
-import { PlaceIllustration } from "@/components/PlaceIllustration";
 import { HeroSequence } from "@/components/Motion";
+import { HomeNewsEditorial } from "@/components/HomeNewsEditorial";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { buildPageMetadata } from "@/lib/seo";
+import { databaseResult } from "@/lib/db";
+import { DatabaseNotice } from "@/components/DatabaseNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -41,74 +44,67 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   setRequestLocale(locale);
 
-  const [t, tGalleryCat, news, municipalNews, history, galleryPhotos] = await Promise.all([
+  const [t, tGalleryCat, newsResult, municipalResult, historyResult, galleryResult] = await Promise.all([
     getTranslations({ locale, namespace: "Home" }),
     getTranslations({ locale, namespace: "GalleryCategories" }),
-    getLocalizedArticles(locale, { status: "published", category: "topanice", limit: 4 }),
-    getLocalizedArticles(locale, { status: "published", category: "komuna", limit: 3 }),
-    getLocalizedHistoryEntries(locale, { title: "Lisi i Kungullarit", limit: 1 }),
-    getLocalizedGalleryPhotos(locale, { homeOrder: true, limit: 6 }),
+    databaseResult(getLocalizedArticles(locale, { status: "published", category: "topanice", limit: 4 })),
+    databaseResult(getLocalizedArticles(locale, { status: "published", category: "komuna", limit: 3 })),
+    databaseResult(getLocalizedHistoryEntries(locale, { title: "Lisi i Kungullarit", limit: 1 })),
+    databaseResult(getLocalizedGalleryPhotos(locale, { homeOrder: true, limit: 6 })),
   ]);
 
+  const news = newsResult.data ?? [];
+  const municipalNews = municipalResult.data ?? [];
+  const history = historyResult.data ?? [];
+  const galleryPhotos = galleryResult.data ?? [];
+  const databaseErrors = [newsResult, municipalResult, historyResult, galleryResult]
+    .flatMap((result) => result.error ? [result.error] : []);
   const feature = history[0];
-  const heroPhoto = galleryPhotos[0] ?? null;
-  const stripPhotos = galleryPhotos.length > 3 ? galleryPhotos.slice(1, 4) : galleryPhotos.slice(0, 3);
+  const heroPhoto = "/gallery/topanica-10.webp";
+  const stripPhotos = galleryPhotos.slice(0, 3);
 
   return (
     <>
+      {databaseErrors.length > 0 && (
+        <div className="wrap database-notice-stack">
+          {[...new Set(databaseErrors)].map((reason) => <DatabaseNotice key={reason} locale={locale} reason={reason} />)}
+        </div>
+      )}
       <section className="hero wrap">
+        <figure className="hero-visual">
+          <Image
+            src={heroPhoto}
+            alt={t("heroPhotoAlt")}
+            width={1800}
+            height={1200}
+            sizes="(max-width: 800px) 100vw, (max-width: 1440px) 58vw, 820px"
+            className="hero-visual-img"
+            priority
+            fetchPriority="high"
+          />
+          <figcaption className="hero-visual-caption">
+            <span>{t("heroPhotoCaption")}</span>
+            <span className="hero-plate-coord">42°31′46″N&nbsp; 21°37′35″E</span>
+          </figcaption>
+        </figure>
+
         <HeroSequence className="hero-copy">
-          <p className="hero-place">{t("heroPlace")}</p>
+          <p className="hero-place"><span className="hero-place-rule" />{t("heroPlace")}</p>
           <h1>{t("heroTitle")}</h1>
           <p className="hero-deck">{t("heroDeck")}</p>
           <div className="hero-actions">
             <Link className="button button-dark" href="/historia">
               {t("heroCta")} <span aria-hidden="true">↗</span>
             </Link>
-            <a
-              className="text-link"
-              href="https://www.openstreetmap.org/?mlat=42.52944&mlon=21.62639#map=15/42.52944/21.62639"
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("heroMapLink")} ↗
-            </a>
+            <Link className="text-link" href="/harta">
+              {t("heroMapLink")} <span aria-hidden="true">↗</span>
+            </Link>
           </div>
+          <p className="hero-edition">{t("heroEdition")}</p>
         </HeroSequence>
-
-        <figure className="hero-plate">
-          <div className="hero-plate-photo">
-            {heroPhoto ? (
-              <Image
-                src={heroPhoto.image_url}
-                alt={heroPhoto.title}
-                width={1200}
-                height={750}
-                sizes="(max-width: 800px) calc(100vw - 40px), (max-width: 1440px) 50vw, 680px"
-                className="hero-plate-img"
-                priority
-                fetchPriority="high"
-                unoptimized={heroPhoto.image_url.startsWith("http") || heroPhoto.image_url.startsWith("/api/")}
-              />
-            ) : (
-              <PlaceIllustration className="hero-plate-img" />
-            )}
-          </div>
-          <div className="hero-plate-band" aria-hidden="true">
-            <PlaceIllustration className="hero-plate-band-svg" decorative />
-          </div>
-          <figcaption className="hero-plate-ledger">
-            <span className="hero-plate-caption" lang={heroPhoto?.translation_missing ? "sq" : undefined}>
-              {heroPhoto
-                ? `${heroPhoto.title}${heroPhoto.year_taken ? ` · ${heroPhoto.year_taken}` : ""}`
-                : t("heroFallbackCaption")}
-            </span>
-            <span className="hero-plate-coord">42°31′46″N&nbsp; 21°37′35″E</span>
-          </figcaption>
-        </figure>
       </section>
 
-      <section className="fact-band">
+      <section className="fact-band" aria-label={t("factsAria")}>
         <div className="wrap fact-grid">
           <div>
             <strong>{t("factPopulationValue")}</strong>
@@ -122,24 +118,22 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             <strong>{t("factArchaeologyValue")}</strong>
             <span>{t("factArchaeologyLabel")}</span>
           </div>
-          <div>
-            <strong>{t("factDiasporaValue")}</strong>
-            <span>{t("factDiasporaLabel")}</span>
-          </div>
         </div>
       </section>
 
-      <section className="section wrap news-section">
-        <div className="section-heading">
-          <div>
-            <p className="section-kicker">{t("newsKicker")}</p>
-            <h2>{t("newsHeading")}</h2>
+      <section className="news-section">
+        <ScrollReveal className="wrap news-section-inner">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">{t("newsKicker")}</p>
+              <h2>{t("newsHeading")}</h2>
+            </div>
+            <Link className="text-link" href="/lajme">
+              {t("newsAllLink")} <span aria-hidden="true">↗</span>
+            </Link>
           </div>
-          <Link className="text-link" href="/lajme">
-            {t("newsAllLink")} <span aria-hidden="true">↗</span>
-          </Link>
-        </div>
-        <ArticleList articles={news} />
+          <HomeNewsEditorial articles={news} locale={locale} />
+        </ScrollReveal>
       </section>
 
       <section className="municipal-strip">
@@ -155,14 +149,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           </div>
           {municipalNews.length ? (
             <ArticleList articles={municipalNews} />
-          ) : (
+          ) : municipalResult.error ? null : (
             <p className="municipal-note">{t("municipalEmpty")}</p>
           )}
         </div>
       </section>
 
       <section className="history-feature">
-        <div className="wrap history-feature-inner">
+        <ScrollReveal className="wrap history-feature-inner">
           <div className="history-index">
             <span>{t("historyIndexLeft")}</span>
             <span>{t("historyIndexRight")}</span>
@@ -177,14 +171,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <div className="oak-emblem-card">
             <Image
               className="home-oak-mark"
-              src="/logo.png"
+              src="/logo-transparent.png"
               alt={t("oakEmblemAlt")}
               width={396}
               height={331}
               sizes="(max-width: 540px) 180px, 220px"
             />
           </div>
-        </div>
+        </ScrollReveal>
       </section>
 
       {stripPhotos.length > 0 && (
@@ -199,7 +193,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
                 {t("galleryLink")} <span aria-hidden="true">↗</span>
               </Link>
             </div>
-            <div className="home-gallery-grid">
+            <ScrollReveal className="home-gallery-grid">
               {stripPhotos.map((photo) => (
                 <Link key={photo.id} href="/galeria" className="home-gallery-card">
                   <span className="home-gallery-frame">
@@ -223,18 +217,16 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
                   </span>
                 </Link>
               ))}
-            </div>
+            </ScrollReveal>
           </div>
         </section>
       )}
 
-      <section className="diaspora-section wrap">
+      <ScrollReveal className="diaspora-section wrap">
         <div>
           <p className="section-kicker">{t("diasporaKicker")}</p>
           <h2>
-            {t("diasporaHeadingLine1")}
-            <br />
-            {t("diasporaHeadingLine2")}
+            {t("diasporaHeadingLine1")} {t("diasporaHeadingLine2")}
           </h2>
         </div>
         <div className="diaspora-copy">
@@ -243,7 +235,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             {t("diasporaCta")} <span aria-hidden="true">↗</span>
           </Link>
         </div>
-      </section>
+      </ScrollReveal>
 
       <section className="sources-note wrap">
         <p>{t("sourcesNote")}</p>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/auth";
-import { safeQuery } from "@/lib/db";
+import { databaseResult, safeQuery } from "@/lib/db";
 import {
   getAdminArticleByIdWithTranslations,
   getAdminContentWithTranslations,
@@ -26,6 +26,8 @@ import { AdminImporter } from "@/components/AdminImporter";
 import { AdminToast } from "@/components/AdminToast";
 import { ArticleEditor } from "@/components/ArticleEditor";
 import { PhotoDropzone } from "@/components/PhotoDropzone";
+import { DatabaseNotice } from "@/components/DatabaseNotice";
+import { AdminTranslationManager } from "@/components/AdminTranslationManager";
 
 export const metadata = {
   title: "Administrimi",
@@ -261,14 +263,20 @@ export default async function AdminPage({
   const searchQuery = (params.q || "").trim();
   const editId = params.edit ? Number(params.edit) : undefined;
 
-  const [settings, content, submissions, editFallback] = await Promise.all([
+  const dataResult = await databaseResult(Promise.all([
     safeQuery<Settings>("SELECT value FROM site_settings WHERE key='auto_publish_news' LIMIT 1"),
     getAdminContentWithTranslations(),
     safeQuery<Submission>("SELECT * FROM submissions WHERE status='pending' ORDER BY created_at ASC LIMIT 100"),
     editId && Number.isInteger(editId) && editId > 0
       ? getAdminArticleByIdWithTranslations(editId)
       : Promise.resolve(null),
-  ]);
+  ]));
+  const [settings, content, submissions, editFallback] = dataResult.data ?? [
+    [],
+    { articles: [], history: [], photos: [] },
+    [],
+    null,
+  ];
 
   const { articles, history, photos } = content;
   const editing = editId
@@ -301,9 +309,10 @@ export default async function AdminPage({
   return (
     <div className="admin-page wrap" data-ui="admin">
       <AdminToast />
+      {dataResult.error && <DatabaseNotice locale="sq" reason={dataResult.error} />}
       <header className="admin-head">
         <div className="admin-brand">
-          <Image src="/logo.png" alt="" width={72} height={60} />
+          <Image src="/logo-transparent.png" alt="" width={72} height={60} />
           <div>
             <p className="section-kicker">Portali i Topanicës</p>
             <h1>Administrimi</h1>
@@ -326,6 +335,8 @@ export default async function AdminPage({
         </div>
         <AdminControls initialAutoPublish={settings[0]?.value === "true"} />
       </section>
+
+      <AdminTranslationManager articles={articles.map(({ id, title }) => ({ id, title }))} />
 
       <AdminNavigation active={active} counts={counts} />
 

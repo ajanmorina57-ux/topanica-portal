@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Article, Locale } from "@/lib/models";
 import { formatDate, isValidArticleCover } from "@/lib/site";
+import { ArticleResponsiveImage } from "@/components/ArticleResponsiveImage";
 
 type ArticleItem = Article & { translation_missing?: boolean };
 
@@ -47,14 +47,13 @@ export function ArticleList({ articles }: { articles: ArticleItem[] }) {
                   tabIndex={-1}
                   aria-hidden="true"
                 >
-                  <Image
+                  <ArticleResponsiveImage
                     src={cover}
                     alt=""
                     width={256}
                     height={144}
                     sizes="128px"
                     className="article-thumbnail-img"
-                    unoptimized={cover.startsWith("http") || cover.startsWith("/api/")}
                   />
                 </Link>
               )}

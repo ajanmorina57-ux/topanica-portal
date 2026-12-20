@@ -8,6 +8,8 @@ import { getLocalizedArticles } from "@/lib/db/content";
 import { isAdmin } from "@/lib/auth";
 import { NewsArchive } from "@/components/NewsArchive";
 import { buildPageMetadata } from "@/lib/seo";
+import { databaseResult } from "@/lib/db";
+import { DatabaseNotice } from "@/components/DatabaseNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +36,13 @@ export default async function NewsPage({ params }: { params: Promise<{ locale: s
 
   setRequestLocale(locale);
 
-  const [t, allMessages, articles, isAdministrator] = await Promise.all([
+  const [t, allMessages, articleResult, isAdministrator] = await Promise.all([
     getTranslations({ locale, namespace: "News" }),
     getMessages({ locale }),
-    getLocalizedArticles(locale, { status: "published" }),
+    databaseResult(getLocalizedArticles(locale, { status: "published" })),
     isAdmin(),
   ]);
+  const articles = articleResult.data ?? [];
 
   return (
     <div className="page-shell wrap">
@@ -48,6 +51,7 @@ export default async function NewsPage({ params }: { params: Promise<{ locale: s
         <h1>{t("pageHeading")}</h1>
         <p>{t("pageDescription")}</p>
       </div>
+      {articleResult.error && <DatabaseNotice locale={locale} reason={articleResult.error} />}
       <NextIntlClientProvider
         locale={locale}
         messages={pickMessages(allMessages, {

@@ -7,6 +7,8 @@ import { Link } from "@/i18n/navigation";
 import { pickMessages } from "@/i18n/messages";
 import { routing } from "@/i18n/routing";
 import { getLocalizedHistoryEntries } from "@/lib/db/content";
+import { databaseResult } from "@/lib/db";
+import { DatabaseNotice } from "@/components/DatabaseNotice";
 import { HistoryPhotoFigure } from "@/components/HistoryPhotoFigure";
 import { buildPageMetadata } from "@/lib/seo";
 
@@ -135,11 +137,12 @@ export default async function HistoryPage({ params }: { params: Promise<{ locale
 
   setRequestLocale(locale);
 
-  const [t, allMessages, entries] = await Promise.all([
+  const [t, allMessages, entryResult] = await Promise.all([
     getTranslations({ locale, namespace: "History" }),
     getMessages({ locale }),
-    getLocalizedHistoryEntries(locale),
+    databaseResult(getLocalizedHistoryEntries(locale)),
   ]);
+  const entries = entryResult.data ?? [];
 
   return (
     <div className="page-shell wrap history-page">
@@ -148,6 +151,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ locale
         <h1>{t("pageHeading")}</h1>
         <p>{t("pageDescription")}</p>
       </div>
+      {entryResult.error && <DatabaseNotice locale={locale} reason={entryResult.error} />}
 
       <section className="timeline-section">
         <h2>{t("timelineHeading")}</h2>
@@ -225,7 +229,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ locale
       <section className="oak-story">
         <Image
           className="oak-story-image"
-          src="/logo.png"
+          src="/logo-transparent.png"
           alt={t("oakImageAlt")}
           width={396}
           height={331}

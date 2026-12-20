@@ -4,7 +4,17 @@ import { routing } from "@/i18n/routing";
 import type { Locale } from "@/lib/models";
 import { getSiteUrl } from "@/lib/site";
 
-export type StaticRouteKey = "/" | "/lajme" | "/historia" | "/galeria" | "/kontribuo";
+export type StaticRouteKey =
+  | "/"
+  | "/lajme"
+  | "/historia"
+  | "/galeria"
+  | "/kontribuo"
+  | "/harta"
+  | "/statistikat"
+  | "/zerat"
+  | "/ngjarjet"
+  | "/kerko";
 
 export const OG_LOCALES: Record<Locale, string> = {
   sq: "sq_XK",

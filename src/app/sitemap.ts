@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { safeQuery } from "@/lib/db";
+import { databaseResult, safeQuery } from "@/lib/db";
 import { getSiteUrl } from "@/lib/site";
 import { routing } from "@/i18n/routing";
 import { getLocalizedPath, type StaticRouteKey } from "@/lib/seo";
@@ -22,13 +22,19 @@ const STATIC_ROUTE_CONFIG: Array<{
   { route: "/historia", changeFrequency: "weekly", priority: 0.8 },
   { route: "/galeria", changeFrequency: "weekly", priority: 0.8 },
   { route: "/kontribuo", changeFrequency: "monthly", priority: 0.6 },
+  { route: "/harta", changeFrequency: "monthly", priority: 0.6 },
+  { route: "/statistikat", changeFrequency: "monthly", priority: 0.5 },
+  { route: "/zerat", changeFrequency: "weekly", priority: 0.6 },
+  { route: "/ngjarjet", changeFrequency: "weekly", priority: 0.6 },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
-  const articles = await safeQuery<SitemapArticleRow>(
+  const articleResult = await databaseResult(safeQuery<SitemapArticleRow>(
     "SELECT slug, published_at, created_at FROM articles WHERE status='published' ORDER BY published_at DESC NULLS LAST, created_at DESC LIMIT 16000",
-  );
+  ));
+  const articles = articleResult.data ?? [];
+  if (articleResult.error) console.error(`Sitemap article query unavailable: ${articleResult.error}`);
 
   // Next.js 15 MetadataRoute.Sitemap emits <xhtml:link> before <lastmod>/<changefreq>/<priority>,
   // which violates sitemap.xsd <xsd:sequence> ordering. Keep hreflang links in HTML <head>

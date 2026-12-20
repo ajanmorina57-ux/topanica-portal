@@ -28,8 +28,22 @@ export function pickMessages(
 }
 
 export const GLOBAL_CLIENT_MESSAGES = {
-  Header: ["navAria", "navNews", "navHistory", "navGallery", "themeToggleAria", "themeToDark", "themeToLight"],
+  Header: [
+    "navAria",
+    "navNews",
+    "navHistory",
+    "navGallery",
+    "navMap",
+    "navSearch",
+    "navContribute",
+    "navMenuOpen",
+    "navMenuClose",
+    "themeToggleAria",
+    "themeToDark",
+    "themeToLight",
+  ],
   LanguageSwitcher: true,
+  Footer: true,
 } as const satisfies NamespaceSelection;
 
 export const ADMIN_CLIENT_MESSAGES = {

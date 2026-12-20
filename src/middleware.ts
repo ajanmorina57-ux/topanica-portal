@@ -29,9 +29,18 @@ function normalizePath(pathname: string): string {
   return pathname;
 }
 
+function isInternalRoutePath(pathname: string): boolean {
+  const pathSegments = pathname.split("/").filter(Boolean);
+  return Object.keys(routing.pathnames).some((route) => {
+    const routeSegments = route.split("/").filter(Boolean);
+    return routeSegments.length === pathSegments.length && routeSegments.every((segment, index) =>
+      /^\[[^/]+\]$/.test(segment) || segment === pathSegments[index],
+    );
+  });
+}
+
 export default function middleware(request: NextRequest) {
   const pathname = normalizePath(request.nextUrl.pathname);
-
   if (pathname === "/") {
     const url = request.nextUrl.clone();
     url.pathname = `/${routing.defaultLocale}`;
@@ -45,6 +54,22 @@ export default function middleware(request: NextRequest) {
       url.pathname = `${target}${rest}`;
       return NextResponse.redirect(url);
     }
+  }
+
+  const internalLocale = request.headers.get("x-next-intl-locale");
+  const isPrefixedInternalRequest = routing.locales.some((locale) =>
+    internalLocale === locale && (pathname === `/${locale}` || pathname.startsWith(`/${locale}/`)),
+  );
+  const internalPath = isPrefixedInternalRequest && internalLocale
+    ? pathname.slice(`/${internalLocale}`.length) || "/"
+    : "";
+
+  // Next.js 15 may pass next-intl's locale-prefixed rewrite destination through
+  // middleware again (e.g. /en/news -> /en/lajme). Only bypass that second pass
+  // for a known internal app route. The header alone is client-spoofable, so
+  // public aliases and unknown paths must still go through next-intl routing.
+  if (isPrefixedInternalRequest && isInternalRoutePath(internalPath)) {
+    return NextResponse.next();
   }
 
   return handleI18nRouting(request);

@@ -32,6 +32,11 @@ export const routing = defineRouting({
       en: "/contribute",
       de: "/mitmachen",
     },
+    "/harta": { sq: "/harta", en: "/map", de: "/karte" },
+    "/statistikat": { sq: "/statistikat", en: "/statistics", de: "/statistiken" },
+    "/zerat": { sq: "/zerat", en: "/voices", de: "/stimmen" },
+    "/ngjarjet": { sq: "/ngjarjet", en: "/events", de: "/veranstaltungen" },
+    "/kerko": { sq: "/kerko", en: "/search", de: "/suche" },
   },
 });
 

@@ -303,6 +303,71 @@ export async function getLocalizedGalleryPhotos(
   }));
 }
 
+export type SearchResult = {
+  type: "article" | "history" | "gallery";
+  title: string;
+  excerpt: string;
+  href: string;
+  date: string | null;
+  contentLocale: Locale;
+};
+
+/** Search only public material. Draft articles and private contribution submissions are excluded. */
+export async function searchPublicContent(locale: Locale, rawTerm: string): Promise<SearchResult[]> {
+  const term = rawTerm.trim().slice(0, 120);
+  if (term.length < 2) return [];
+
+  const pattern = `%${term.replace(/[\\%_]/g, " ")}%`;
+  const localeParam = isTranslationLocale(locale) ? "$2" : null;
+  const articleTitle = localeParam ? "COALESCE(at.title, a.title)" : "a.title";
+  const articleSummary = localeParam ? "COALESCE(at.summary, a.summary)" : "a.summary";
+  const articleBody = localeParam ? "COALESCE(at.body, a.body)" : "a.body";
+  const historyTitle = localeParam ? "COALESCE(ht.title, h.title)" : "h.title";
+  const historyContent = localeParam ? "COALESCE(ht.content, h.content)" : "h.content";
+  const galleryTitle = localeParam ? "COALESCE(gt.title, g.title)" : "g.title";
+  const normalized = (expression: string) =>
+    `translate(replace(lower(${expression}), 'ß', 'ss'), 'ëçäöü', 'ecaou')`;
+  const params = localeParam ? [pattern, locale] : [pattern];
+
+  const rows = await safeQuery<SearchResult>(
+    `WITH content AS (
+       SELECT 'article'::text AS type, a.slug, ${articleTitle} AS title,
+              ${articleSummary} AS excerpt, a.published_at AS date,
+              ${normalized(`${articleTitle} || ' ' || ${articleSummary} || ' ' || ${articleBody}`)} AS searchable,
+              ${normalized(articleTitle)} AS title_search,
+              ${localeParam ? `CASE WHEN at.article_id IS NULL THEN 'sq' ELSE ${localeParam} END` : "'sq'::text"} AS content_locale
+       FROM articles a
+       ${localeParam ? `LEFT JOIN article_translations at ON at.article_id = a.id AND at.locale = ${localeParam}` : ""}
+       WHERE a.status = 'published'
+       UNION ALL
+       SELECT 'history', ''::text, ${historyTitle}, ${historyContent}, NULL::timestamptz,
+              ${normalized(`${historyTitle} || ' ' || ${historyContent}`)}, ${normalized(historyTitle)},
+              ${localeParam ? `CASE WHEN ht.history_entry_id IS NULL THEN 'sq' ELSE ${localeParam} END` : "'sq'::text"}
+       FROM history_entries h
+       ${localeParam ? `LEFT JOIN history_entry_translations ht ON ht.history_entry_id = h.id AND ht.locale = ${localeParam}` : ""}
+       UNION ALL
+       SELECT 'gallery', ''::text, ${galleryTitle}, COALESCE(g.credit, ''), NULL::timestamptz,
+              ${normalized(`${galleryTitle} || ' ' || COALESCE(g.credit, '')`)}, ${normalized(galleryTitle)},
+              ${localeParam ? `CASE WHEN gt.gallery_photo_id IS NULL THEN 'sq' ELSE ${localeParam} END` : "'sq'::text"}
+       FROM gallery_photos g
+       ${localeParam ? `LEFT JOIN gallery_photo_translations gt ON gt.gallery_photo_id = g.id AND gt.locale = ${localeParam}` : ""}
+     )
+     SELECT type, title, left(excerpt, 240) AS excerpt,
+            CASE WHEN type = 'article' THEN '/lajme/' || slug
+                 WHEN type = 'history' THEN '/historia'
+                 ELSE '/galeria' END AS href,
+            date, content_locale AS "contentLocale"
+     FROM content
+     WHERE searchable LIKE translate(replace(lower($1), 'ß', 'ss'), 'ëçäöü', 'ecaou')
+     ORDER BY CASE WHEN title_search LIKE translate(replace(lower($1), 'ß', 'ss'), 'ëçäöü', 'ecaou') THEN 0 ELSE 1 END,
+              date DESC NULLS LAST, title ASC
+     LIMIT 50`,
+    params,
+  );
+
+  return rows;
+}
+
 type ArticleTranslationRow = ArticleTranslation & { article_id: number; locale: TranslationLocale };
 type HistoryTranslationRow = HistoryEntryTranslation & { history_entry_id: number; locale: TranslationLocale };
 type GalleryTranslationRow = GalleryPhotoTranslation & { gallery_photo_id: number; locale: TranslationLocale };

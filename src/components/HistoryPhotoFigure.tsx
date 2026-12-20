@@ -16,6 +16,7 @@ export function HistoryPhotoFigure({ src, alt, caption }: HistoryPhotoFigureProp
   const [open, setOpen] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -27,6 +28,23 @@ export function HistoryPhotoFigure({ src, alt, caption }: HistoryPhotoFigureProp
       if (event.key === "Escape") {
         event.preventDefault();
         setOpen(false);
+      } else if (event.key === "Tab") {
+        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusable?.length) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -85,10 +103,12 @@ export function HistoryPhotoFigure({ src, alt, caption }: HistoryPhotoFigureProp
 
       {open && (
         <div
+          ref={dialogRef}
           className="lightbox history-lightbox"
           role="dialog"
           aria-modal="true"
           aria-label={alt}
+          tabIndex={-1}
           onClick={(event) => {
             if (event.target === event.currentTarget) setOpen(false);
           }}
